@@ -20,6 +20,10 @@ def filter_and_lint(input_jsonl, output_jsonl, max_tokens=1500):
     valid_entries = 0
     total_entries = 0
     
+    seen_responses = set()
+    syntax_dropped = 0
+    duplicate_dropped = 0
+    
     if not os.path.exists(input_jsonl):
         print(f"Input file {input_jsonl} not found. Run 01_extract_to_jsonl.py first.")
         return
@@ -43,6 +47,24 @@ def filter_and_lint(input_jsonl, output_jsonl, max_tokens=1500):
                 print("Skipping line with missing keys.")
                 continue
                 
+            # Ensure the response is actually a string
+            if not isinstance(data["response"], str):
+                print("Skipping line: response is not a string.")
+                continue
+                
+            response_text = data["response"].strip()
+            
+            # Syntax Scrubbing
+            if "```" in response_text:
+                syntax_dropped += 1
+                continue
+                
+            # Exact Match Deduplication
+            if response_text in seen_responses:
+                duplicate_dropped += 1
+                continue
+            seen_responses.add(response_text)
+                
             # Code Linter: Lightweight syntax verification
             # If the context mentions python, we do an AST check
             context_lower = data["context"].lower()
@@ -59,7 +81,10 @@ def filter_and_lint(input_jsonl, output_jsonl, max_tokens=1500):
             else:
                 print(f"Skipping line exceeding {max_tokens} tokens (Found {len(tokens)}).")
                 
-    print(f"Filtering complete. Processed {total_entries} entries, kept {valid_entries} valid entries.")
+    print(f"Filtering complete. Processed {total_entries} entries.")
+    print(f"  - Dropped (Markdown Fences): {syntax_dropped}")
+    print(f"  - Dropped (Exact Duplicates): {duplicate_dropped}")
+    print(f"  - Kept Valid Entries: {valid_entries}")
 
 if __name__ == "__main__":
     input_file = "data/processed/staging_train_data.jsonl"
