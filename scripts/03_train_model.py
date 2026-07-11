@@ -57,31 +57,19 @@ def main():
 
     # 4. Load and Format Dataset
     print("[4/5] Loading and formatting dataset...")
-    dataset = load_dataset("json", data_files="data/processed/final_train_data.jsonl", split="train")
+    dataset = load_dataset("json", data_files="data/processed/v2_train_data.jsonl", split="train")
 
     def format_prompt(examples):
-        """Transforms instruction/context/response into Qwen's native ChatML structure."""
-        instructions = examples["instruction"]
-        contexts = examples["context"]
-        responses = examples["response"]
-        
+        """Transforms pre-formatted 'messages' arrays into Qwen's native ChatML structure."""
         formatted_texts = []
-        for inst, ctx, resp in zip(instructions, contexts, responses):
-            # Combine instruction and context for the user prompt
-            user_content = f"{inst}\n\nContext:\n{ctx}" if ctx else inst
-            
-            messages = [
-                {"role": "user", "content": user_content},
-                {"role": "assistant", "content": resp}
-            ]
+        for messages in examples["messages"]:
             # Convert to standard ChatML string
             text = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=False)
             formatted_texts.append(text)
-            
         return {"text": formatted_texts}
 
     # Apply formatting and drop the old columns to save memory
-    dataset = dataset.map(format_prompt, batched=True, remove_columns=["instruction", "context", "response"])
+    dataset = dataset.map(format_prompt, batched=True, remove_columns=["messages"])
 
     # 5. Initialize Trainer and Execute
     print("[5/5] Initializing SFTTrainer...")

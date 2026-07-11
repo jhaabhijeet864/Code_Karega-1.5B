@@ -14,4 +14,4 @@ training:
   gradient_accumulation_steps: 4
   learning_rate: 2e-4
   epochs: 3
-  output_dir: "models/runs/v1"
+  output_dir: "models/runs/v2"
