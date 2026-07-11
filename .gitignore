@@ -1,5 +1,33 @@
+# Environments
+.env
+.venv/
+venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Data
 data/raw/*
 data/processed/*
+data/*
+*.jsonl
+
+# Models & Checkpoints
 models/*
-__pycache__/
-.env
+*.safetensors
+*.gguf
+*.bin
+*.pt
+checkpoint-*
+
+# IDEs and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+data/*      
