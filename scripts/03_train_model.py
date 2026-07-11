@@ -1,4 +1,10 @@
 # scripts/03_train_model.py
+import torch
+for _bits in range(1, 8):
+    _attr = f"int{_bits}"
+    if not hasattr(torch, _attr):
+        setattr(torch, _attr, torch.int8) # Monkey patch for torchao on torch 2.5.1
+
 
 import os
 import yaml
