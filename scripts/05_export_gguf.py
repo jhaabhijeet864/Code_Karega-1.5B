@@ -32,7 +32,7 @@ def export_model():
     model.save_pretrained_gguf(
         output_gguf_path, 
         tokenizer, 
-        quantization_method = "q4_k_m"
+        quantization_method = "f16"
     )
     print(f"\n✅ Successfully exported GGUF to {output_gguf_path}")
     print("You can now import this into Ollama!")
