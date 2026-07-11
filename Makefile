@@ -5,7 +5,7 @@ data:
 	python scripts/02_filter_and_lint.py
 
 train:
-	python scripts/03_train_model.py --config configs/unsloth_config.yaml
+	python scripts/03_train_model.py
 
 eval:
 	python scripts/04_evaluate_json.py

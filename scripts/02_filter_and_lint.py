@@ -1,92 +1,78 @@
-# scripts/02_filter_and_lint.py
-
 import json
 import os
-import ast
 from transformers import AutoTokenizer
 
-def is_valid_python(code_str):
-    """Lightweight syntax verification for Python."""
-    try:
-        ast.parse(code_str)
-        return True
-    except SyntaxError:
-        return False
-
-def filter_and_lint(input_jsonl, output_jsonl, max_tokens=1500):
-    print(f"Loading tokenizer for Qwen/Qwen2.5-Coder-1.5B...")
+def filter_and_lint(input_file, output_file, max_tokens=1500):
+    print("Loading Qwen tokenizer...")
     tokenizer = AutoTokenizer.from_pretrained("Qwen/Qwen2.5-Coder-1.5B")
     
-    valid_entries = 0
-    total_entries = 0
-    
     seen_responses = set()
-    syntax_dropped = 0
-    duplicate_dropped = 0
-    
-    if not os.path.exists(input_jsonl):
-        print(f"Input file {input_jsonl} not found. Run 01_extract_to_jsonl.py first.")
-        return
+    total_entries = 0
+    valid_entries = 0
+    duplicate_drops = 0
+    token_drops = 0
+    markdown_drops = 0
 
-    with open(input_jsonl, 'r', encoding='utf-8') as f_in, \
-         open(output_jsonl, 'w', encoding='utf-8') as f_out:
+    os.makedirs(os.path.dirname(output_file), exist_ok=True)
+
+    print(f"Processing {input_file}...")
+    
+    with open(input_file, 'r', encoding='utf-8') as f_in, \
+         open(output_file, 'w', encoding='utf-8') as f_out:
         
         for line in f_in:
             if not line.strip():
                 continue
                 
             total_entries += 1
+            
             try:
-                data = json.loads(line.strip())
+                data = json.loads(line)
             except json.JSONDecodeError:
-                print("Skipping invalid JSON line.")
-                continue
-            
-            # Basic validation of expected keys
-            if not all(k in data for k in ["instruction", "context", "response"]):
-                print("Skipping line with missing keys.")
                 continue
                 
-            # Ensure the response is actually a string
-            if not isinstance(data["response"], str):
-                print("Skipping line: response is not a string.")
+            raw_response = data.get("response", "")
+            if not isinstance(raw_response, str):
                 continue
-                
-            response_text = data["response"].strip()
+            response_text = raw_response.strip()
             
-            # Syntax Scrubbing
+            # 1. Syntax Scrubbing (Markdown Fences)
             if "```" in response_text:
-                syntax_dropped += 1
+                markdown_drops += 1
                 continue
                 
-            # Exact Match Deduplication
+            # 2. Exact Match Deduplication
             if response_text in seen_responses:
-                duplicate_dropped += 1
+                duplicate_drops += 1
                 continue
+            
+            # 3. VRAM Armor (Token Limit)
+            full_text = f"{data.get('instruction', '')}\n{data.get('context', '')}\n{response_text}"
+            token_count = len(tokenizer.encode(full_text))
+            
+            if token_count > max_tokens:
+                token_drops += 1
+                continue
+                
+            # Save golden data
             seen_responses.add(response_text)
-                
-            # Code Linter: Lightweight syntax verification
-            # If the context mentions python, we do an AST check
-            context_lower = data["context"].lower()
-            if "python" in context_lower:
-                if not is_valid_python(data["response"]):
-                    print("Skipping line due to invalid Python syntax.")
-                    continue
-                
-            # Count tokens of response
-            tokens = tokenizer(data["response"])["input_ids"]
-            if len(tokens) <= max_tokens:
-                f_out.write(json.dumps(data) + "\n")
-                valid_entries += 1
-            else:
-                print(f"Skipping line exceeding {max_tokens} tokens (Found {len(tokens)}).")
-                
-    print(f"Filtering complete. Processed {total_entries} entries.")
-    print(f"  - Dropped (Markdown Fences): {syntax_dropped}")
-    print(f"  - Dropped (Exact Duplicates): {duplicate_dropped}")
-    print(f"  - Kept Valid Entries: {valid_entries}")
+            f_out.write(json.dumps(data) + "\n")
+            valid_entries += 1
+
+    print("\n" + "="*40)
+    print(" [DATASET VALIDATION REPORT]")
+    print("="*40)
+    print(f"Total Raw Entries:       {total_entries}")
+    print(f"Dropped (Duplicates):   -{duplicate_drops}")
+    print(f"Dropped (Markdown):     -{markdown_drops}")
+    print(f"Dropped (>1500 Tokens): -{token_drops}")
+    print("-" * 40)
+    print(f"Final Golden Dataset:    {valid_entries}")
+    print("="*40)
 
 if __name__ == "__main__":
-    input_file = "data/processed/staging_train_data.jsonl"
-    output_file = "data/processed/final_train_data.jsonl"
-    filter_and_lint(input_file, output_file)
+    # Updated to point to the staging file created by 01_extract_to_jsonl.py
+    input_path = "data/processed/staging_train_data.jsonl" 
+    output_path = "data/processed/final_train_data.jsonl"
+    
+    filter_and_lint(input_path, output_path)

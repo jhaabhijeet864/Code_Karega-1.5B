@@ -9,7 +9,7 @@ from unsloth.chat_templates import get_chat_template
 from trl import SFTTrainer
 from transformers import TrainingArguments
 
-def load_config(config_path="configs/unsloth_config.yaml"):
+def load_config(config_path="config/unsloth_config.yaml"):
     """Loads training hyperparameters from the YAML file."""
     if not os.path.exists(config_path):
         raise FileNotFoundError(f"Missing configuration file at {config_path}")
