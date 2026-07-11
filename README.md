@@ -102,5 +102,3 @@ We document every failure, breakthrough, and optimization directly in the open.
 | *[YYYY-MM-DD]* | QLoRA Training | *0.XX* | 3.9GB | Stable training run at 2048 ctx. |
 
 > *"True engineering is what happens when you hit a wall and decide to build a door."*
-
-Follow the journey on X (Twitter) and star this repository to support local, offline AI development.
