@@ -1,0 +1,7 @@
+unsloth[cu121-ampere-torch24] @ git+https://github.com/unslothai/unsloth.git
+torch
+pyyaml
+datasets
+trl
+transformers
+fastjsonschema

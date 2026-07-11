@@ -1,0 +1,5 @@
+data/raw/*
+data/processed/*
+models/*
+__pycache__/
+.env
