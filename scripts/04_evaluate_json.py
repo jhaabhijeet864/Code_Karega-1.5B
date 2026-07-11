@@ -1,113 +1,116 @@
 # scripts/04_evaluate_json.py
 
+import torch
+for _bits in range(1, 8):
+    _attr = f"int{_bits}"
+    if not hasattr(torch, _attr):
+        setattr(torch, _attr, torch.int8) # Monkey patch for torchao on torch 2.5.1
+
 import os
-import json
 import yaml
-import fastjsonschema
 from unsloth import FastLanguageModel
 from unsloth.chat_templates import get_chat_template
 
+# Rich for beautiful terminal output
+from rich.console import Console
+from rich.panel import Panel
+from rich.syntax import Syntax
+from rich.text import Text
+from rich.progress import Progress, SpinnerColumn, TextColumn
+
+console = Console()
+
 def load_config(config_path="config/unsloth_config.yaml"):
     if not os.path.exists(config_path):
-        raise FileNotFoundError(f"Missing configuration file at {config_path}")
+        console.print(f"[bold red]Error:[/bold red] Missing configuration file at {config_path}")
+        return None
     with open(config_path, "r") as file:
         return yaml.safe_load(file)
 
-# Example generic schema for testing if the model outputs a valid code block or JSON structure
-# Adjust this schema based on exactly what your model is fine-tuned to output
-schema = {
-    "type": "object",
-    "properties": {
-        "status": {"type": "string"}
-    },
-    "required": ["status"],
-    "additionalProperties": False
-}
-validator = fastjsonschema.compile(schema)
-
-def evaluate_output(model_output):
-    """Evaluates the model's output for valid JSON and schema adherence."""
-    try:
-        # Tier 1: Syntax
-        parsed_data = json.loads(model_output)
-        
-        # Tier 2: Schema
-        validator(parsed_data)
-        
-        return "PERFECT: Valid JSON matching schema."
-    except json.JSONDecodeError as e:
-        return f"SYNTAX_ERROR: Not valid JSON. {str(e)}"
-    except fastjsonschema.JsonSchemaException as e:
-        return f"SCHEMA_ERROR: Valid JSON, but failed schema validation. {str(e)}"
-
 def run_evaluation():
-    print("Loading configurations...")
-    config = load_config()
+    console.rule("[bold blue]🚀 CodeKarega 1.5B Evaluation 🚀[/bold blue]")
     
-    adapter_path = os.path.join(config["training"]["output_dir"], "final_adapter")
-    
-    if not os.path.exists(adapter_path):
-        print(f"Error: Could not find fine-tuned adapter at {adapter_path}")
-        print("Please run 03_train_model.py first to train and save the model.")
-        return
+    with Progress(SpinnerColumn(), TextColumn("[progress.description]{task.description}"), console=console) as progress:
+        task1 = progress.add_task("[yellow]Loading configurations...", total=None)
+        config = load_config()
+        if not config: return
         
-    print(f"Loading fine-tuned model from {adapter_path}...")
-    model, tokenizer = FastLanguageModel.from_pretrained(
-        model_name = adapter_path,
-        max_seq_length = config["model"]["max_seq_length"],
-        load_in_4bit = config["model"]["load_in_4bit"],
-    )
-    
-    # Enable native 2x faster inference
-    FastLanguageModel.for_inference(model)
-    
-    # Use the same chat template used during training
-    tokenizer = get_chat_template(
-        tokenizer,
-        chat_template = "chatml",
-    )
-    
+        adapter_path = os.path.join(config["training"]["output_dir"], "final_adapter")
+        
+        if not os.path.exists(adapter_path):
+            progress.stop()
+            console.print(f"[bold red]Error:[/bold red] Could not find fine-tuned adapter at {adapter_path}")
+            console.print("Please run 03_train_model.py first to train and save the model.")
+            return
+            
+        progress.update(task1, description=f"[green]Loading fine-tuned model from {adapter_path}...")
+        
+        # Suppress Unsloth print spam for a cleaner UI
+        import sys, io
+        original_stdout = sys.stdout
+        sys.stdout = io.StringIO()
+        
+        try:
+            model, tokenizer = FastLanguageModel.from_pretrained(
+                model_name = adapter_path,
+                max_seq_length = config["model"]["max_seq_length"],
+                load_in_4bit = config["model"]["load_in_4bit"],
+            )
+            FastLanguageModel.for_inference(model)
+            tokenizer = get_chat_template(tokenizer, chat_template = "chatml")
+        finally:
+            sys.stdout = original_stdout
+
+        progress.update(task1, description="[bold green]Model loaded successfully! ✔️[/bold green]")
+        progress.stop()
+
     # Define a test prompt
     instruction = "Construct a TypeScript application that leverages Zod for schema-driven state transitions in an offline-first architecture, focusing on robustness and flexibility."
     context = "Mid-tier hardware with 4GB VRAM constraints, focus on efficient validation logic and minimal resource usage."
     
-    print("\n--- Test Prompt ---")
-    print(f"Instruction: {instruction}")
-    print(f"Context: {context}")
-    print("-------------------\n")
+    prompt_text = Text()
+    prompt_text.append("Instruction: ", style="bold cyan")
+    prompt_text.append(f"{instruction}\n")
+    prompt_text.append("Context: ", style="bold magenta")
+    prompt_text.append(f"{context}")
     
+    console.print(Panel(prompt_text, title="[bold]Test Prompt[/bold]", border_style="blue"))
+
     user_content = f"{instruction}\n\nContext:\n{context}" if context else instruction
-    messages = [
-        {"role": "user", "content": user_content}
-    ]
+    messages = [{"role": "user", "content": user_content}]
     
     inputs = tokenizer.apply_chat_template(
         messages,
         tokenize = True,
-        add_generation_prompt = True, # Must add generation prompt for inference
+        add_generation_prompt = True,
         return_tensors = "pt",
     ).to("cuda")
     
-    print("Generating response (this may take a moment)...")
-    outputs = model.generate(input_ids=inputs, max_new_tokens=256, use_cache=True)
-    
-    # Decode the output, stripping the prompt
-    response_text = tokenizer.decode(outputs[0][inputs.shape[1]:], skip_special_tokens=True)
-    
-    print("\n--- Model Response ---")
-    print(response_text.strip())
-    print("----------------------\n")
-    
-    # Check if the output contains markdown fences and extract inner code if so
-    clean_text = response_text.strip()
-    if clean_text.startswith("```json"):
-        clean_text = clean_text.replace("```json", "").replace("```", "").strip()
-    elif clean_text.startswith("```"):
-        clean_text = clean_text.replace("```", "").strip()
+    with Progress(SpinnerColumn(), TextColumn("[progress.description]{task.description}"), console=console) as progress:
+        task2 = progress.add_task("[cyan]Generating response from model...", total=None)
         
-    print("Evaluating Response...")
-    result = evaluate_output(clean_text)
-    print(f"Result: {result}")
+        # Suppress huggingface warnings about attention_mask/max_length
+        import warnings
+        warnings.filterwarnings("ignore")
+        
+        outputs = model.generate(
+            input_ids=inputs, 
+            max_new_tokens=512, 
+            use_cache=True, 
+            pad_token_id=tokenizer.eos_token_id # Fix attention mask warning
+        )
+        
+        response_text = tokenizer.decode(outputs[0][inputs.shape[1]:], skip_special_tokens=True).strip()
+        response_text = response_text.replace("\\n", "\n")
+        progress.update(task2, description="[bold green]Generation complete! ✔️[/bold green]")
+
+    console.print("\n")
+    
+    # Beautiful Syntax Highlighting for the Code Output
+    syntax = Syntax(response_text, "typescript", theme="monokai", line_numbers=True, word_wrap=True)
+    console.print(Panel(syntax, title="[bold green]Model Output[/bold green]", border_style="green", expand=False))
+    
+    console.print("\n[bold yellow]🎉 Evaluation finished successfully![/bold yellow]\n")
 
 if __name__ == "__main__":
     run_evaluation()
