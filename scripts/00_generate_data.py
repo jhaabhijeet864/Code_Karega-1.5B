@@ -21,7 +21,7 @@ MODEL_NAME = "gemini-1.5-flash"
 try:
     models = list(client.models.list())
     available = [m.name for m in models]
-    fallback_candidates = ['models/gemini-2.5-flash', 'models/gemini-2.0-flash-exp', 'models/gemini-1.5-flash-latest', 'models/gemini-1.5-flash', 'models/gemini-1.5-pro-latest', 'models/gemini-1.5-pro', 'models/gemini-pro']
+    fallback_candidates = ['models/gemini-flash-latest', 'models/gemini-2.5-flash', 'models/gemini-2.0-flash']
     for candidate in fallback_candidates:
         if candidate in available or candidate.replace('models/', '') in available:
             MODEL_NAME = candidate.replace('models/', '')
@@ -35,7 +35,7 @@ try:
 except Exception as e:
     print(f"Could not auto-detect models: {e}")
 
-print(f"🧠 Auto-selected model: {MODEL_NAME}")
+print(f"Auto-selected model: {MODEL_NAME}")
 
 PROMPT_TEMPLATE = """You are an expert synthetic data engine generating a highly specialized training dataset for a 1.5B parameter AI/ML and Agentic Coding model.
 
@@ -77,7 +77,7 @@ def main():
     examples_generated = 0
     output_file = "data/raw/raw_generated_data.md"
     
-    print(f"🚀 Starting synthetic data augmentation pipeline with the NEW Google GenAI SDK.")
+    print(f"Starting synthetic data augmentation pipeline with the NEW Google GenAI SDK.")
     print(f"Target: {target_examples} examples (approx 10,000 lines).")
     
     os.makedirs(os.path.dirname(output_file), exist_ok=True)
@@ -93,19 +93,20 @@ def main():
                 f.write("\n```json\n")
                 f.write(raw_json.strip())
                 f.write("\n```\n")
+                f.flush() # Force write to disk so it updates immediately in VSCode/Editor
                 
                 examples_generated += batch_size
-                print(f"✅ Generated {examples_generated}/{target_examples} examples.")
+                print(f"Generated {examples_generated}/{target_examples} examples.")
                 
                 # Sleep to respect rate limits (adjust based on your Google API quota)
-                time.sleep(4)
+                time.sleep(6)
                 
             except Exception as e:
-                print(f"❌ Error during generation: {e}")
+                print(f"Error during generation: {e}")
                 print("Retrying in 5 seconds...")
                 time.sleep(5)
                 
-    print("🎉 Data augmentation complete!")
+    print("Data augmentation complete!")
     print("Run `make data` (or `python scripts/01_extract_to_jsonl.py`) to extract, lint, and move these into your final JSONL dataset.")
 
 if __name__ == "__main__":
