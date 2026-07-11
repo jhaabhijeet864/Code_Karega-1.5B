@@ -43,7 +43,7 @@ def convert_markdown_to_jsonl(input_md_file, output_jsonl_file):
 
 if __name__ == "__main__":
     input_md = "data/raw/raw_generated_data.md"
-    output_jsonl = "data/processed/final_train_data.jsonl"
+    output_jsonl = "data/processed/staging_train_data.jsonl"
     if os.path.exists(input_md):
         convert_markdown_to_jsonl(input_md, output_jsonl)
     else:

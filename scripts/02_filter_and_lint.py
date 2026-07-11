@@ -2,7 +2,16 @@
 
 import json
 import os
+import ast
 from transformers import AutoTokenizer
+
+def is_valid_python(code_str):
+    """Lightweight syntax verification for Python."""
+    try:
+        ast.parse(code_str)
+        return True
+    except SyntaxError:
+        return False
 
 def filter_and_lint(input_jsonl, output_jsonl, max_tokens=1500):
     print(f"Loading tokenizer for Qwen/Qwen2.5-Coder-1.5B...")
@@ -34,6 +43,14 @@ def filter_and_lint(input_jsonl, output_jsonl, max_tokens=1500):
                 print("Skipping line with missing keys.")
                 continue
                 
+            # Code Linter: Lightweight syntax verification
+            # If the context mentions python, we do an AST check
+            context_lower = data["context"].lower()
+            if "python" in context_lower:
+                if not is_valid_python(data["response"]):
+                    print("Skipping line due to invalid Python syntax.")
+                    continue
+                
             # Count tokens of response
             tokens = tokenizer(data["response"])["input_ids"]
             if len(tokens) <= max_tokens:
@@ -45,6 +62,6 @@ def filter_and_lint(input_jsonl, output_jsonl, max_tokens=1500):
     print(f"Filtering complete. Processed {total_entries} entries, kept {valid_entries} valid entries.")
 
 if __name__ == "__main__":
-    input_file = "data/processed/final_train_data.jsonl"
-    output_file = "data/processed/final_train_data_filtered.jsonl"
+    input_file = "data/processed/staging_train_data.jsonl"
+    output_file = "data/processed/final_train_data.jsonl"
     filter_and_lint(input_file, output_file)
