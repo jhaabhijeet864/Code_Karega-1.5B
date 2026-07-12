@@ -9,13 +9,15 @@ import os
 import yaml
 from unsloth import FastLanguageModel
 
-def load_config(config_path="config/unsloth_config.yaml"):
+BASE_DIR = "D:/Coding/Projects/CodeKarega_1.5B"
+
+def load_config(config_path=os.path.join(BASE_DIR, "config/unsloth_config.yaml")):
     with open(config_path, "r") as file:
         return yaml.safe_load(file)
 
 def export_model():
     config = load_config()
-    adapter_path = os.path.join(config["training"]["output_dir"], "final_adapter")
+    adapter_path = os.path.join(BASE_DIR, config["training"]["output_dir"], "final_adapter")
     
     print(f"Loading model from {adapter_path}...")
     model, tokenizer = FastLanguageModel.from_pretrained(
@@ -26,7 +28,7 @@ def export_model():
     
     # Export to GGUF format for Ollama
     # q4_k_m is a great balance between size and quality
-    output_gguf_path = "models/CodeKarega_1.5B"
+    output_gguf_path = "E:/CodeKarega_2.0_gguf"
     print(f"Exporting to GGUF (this will take a while as it merges the LoRA and converts formats)...")
     
     model.save_pretrained_gguf(
