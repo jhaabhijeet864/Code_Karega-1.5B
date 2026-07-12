@@ -56,8 +56,8 @@ def main():
     )
 
     # 4. Load and Format Dataset
-    print("[4/5] Loading and formatting dataset...")
-    dataset = load_dataset("json", data_files="data/processed/v2_train_data.jsonl", split="train")
+    print("\n[3/5] Loading training dataset...")
+    dataset = load_dataset("json", data_files="data/processed/v3_train_data.jsonl", split="train")
 
     def format_prompt(examples):
         """Transforms pre-formatted 'messages' arrays into Qwen's native ChatML structure."""
