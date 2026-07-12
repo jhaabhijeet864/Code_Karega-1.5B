@@ -33,7 +33,7 @@ def main():
         model_name = config["model"]["base_name"],
         max_seq_length = config["model"]["max_seq_length"],
         load_in_4bit = config["model"]["load_in_4bit"],
-        dtype = None, # Unsloth auto-detects the best precision for your GPU
+        dtype = torch.float16, # Force FP16 precision on RTX 2050
     )
 
     # Apply Qwen's specific ChatML template to the tokenizer
@@ -71,6 +71,10 @@ def main():
     # Apply formatting and drop the old columns to save memory
     dataset = dataset.map(format_prompt, batched=True, remove_columns=["messages"])
 
+    # Filter out examples that exceed max_seq_length to prevent Unsloth truncation ValueError crashes
+    print(f"Filtering dataset to keep only sequences <= {config['model']['max_seq_length']} tokens...")
+    dataset = dataset.filter(lambda x: len(tokenizer(x["text"])["input_ids"]) <= config["model"]["max_seq_length"])
+
     # 5. Initialize Trainer and Execute
     print("[5/5] Initializing SFTTrainer...")
     
@@ -91,9 +95,9 @@ def main():
             warmup_steps = 10,
             num_train_epochs = config["training"]["epochs"],
             learning_rate = float(config["training"]["learning_rate"]),
-            # Automatically use the most efficient precision your GPU supports
-            fp16 = not use_bf16,
-            bf16 = use_bf16,
+            # Force FP16 precision on Windows RTX 2050 to avoid CUBLAS BF16 crashes
+            fp16 = True,
+            bf16 = False,
             logging_steps = 1,
             optim = "adamw_8bit", # Critical: Uses 8-bit Adam to significantly reduce optimizer VRAM state
             weight_decay = 0.01,
@@ -101,6 +105,7 @@ def main():
             seed = 3407,
             output_dir = config["training"]["output_dir"],
             report_to = "none", # Disable wandb for local-only logging
+            save_strategy = "no", # Critical Windows Fix: Avoid SFTConfig PicklingError at step 500
         ),
     )
 

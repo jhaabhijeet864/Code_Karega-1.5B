@@ -1,17 +1,17 @@
 model:
   base_name: "Qwen/Qwen2.5-Coder-1.5B"
-  max_seq_length: 2048
+  max_seq_length: 512
   load_in_4bit: true
 
 lora:
   r: 16
   alpha: 16
   dropout: 0
-  target_modules: ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
+  target_modules: ["q_proj", "v_proj", "k_proj", "o_proj"]
 
 training:
-  batch_size: 2
-  gradient_accumulation_steps: 4
+  batch_size: 1
+  gradient_accumulation_steps: 8
   learning_rate: 2e-4
   epochs: 3
   output_dir: "models/runs/v2"
