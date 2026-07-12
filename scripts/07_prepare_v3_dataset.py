@@ -4,10 +4,25 @@ import random
 from datasets import load_dataset
 
 def format_magicoder(row):
+    raw_response = row["response"]
+    
+    # Simple heuristic to extract CoT: If the response contains a code block,
+    # assume everything before the code block is the model's "reasoning".
+    if "```" in raw_response:
+        parts = raw_response.split("```", 1)
+        reasoning = parts[0].strip()
+        rest = "```" + parts[1]
+        
+        # Inject the CoT formatting
+        cot_response = f"<thought>\n{reasoning}\n</thought>\n\n{rest}"
+    else:
+        # If no code block, just wrap the whole thing or leave it (we'll wrap it to enforce CoT)
+        cot_response = f"<thought>\nAnalyzing the request and determining the best approach...\n</thought>\n\n{raw_response}"
+        
     return {
         "messages": [
             {"role": "user", "content": row["instruction"]},
-            {"role": "assistant", "content": row["response"]}
+            {"role": "assistant", "content": cot_response}
         ]
     }
 
@@ -15,7 +30,12 @@ def format_custom_data(row):
     user_content = f"Context: {row.get('context', '')}\n\nInstruction: {row.get('instruction', '')}"
     
     raw_code = row.get("response", "")
-    assistant_content = f"```python\n{raw_code}\n```"
+    
+    # Synthesize a thought block based on the instruction
+    # We force the model to plan the tool call before executing it
+    cot_reasoning = f"The user has provided context and an instruction. I need to fulfill this request by planning my logic.\n1. Analyze the context: {row.get('context', '')[:50]}...\n2. Execute the instruction: {row.get('instruction', '')[:50]}...\n3. Output the required Python code."
+    
+    assistant_content = f"<thought>\n{cot_reasoning}\n</thought>\n\n```python\n{raw_code}\n```"
     
     return {
         "messages": [
