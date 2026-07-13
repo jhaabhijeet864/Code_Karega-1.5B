@@ -1,0 +1,12 @@
+FROM E:/CodeKarega_3.0_gguf_gguf/qwen2.5-coder-1.5b.F16.gguf
+
+TEMPLATE """<|im_start|>system
+{{ .System }}<|im_end|>
+<|im_start|>user
+{{ .Prompt }}<|im_end|>
+<|im_start|>assistant
+"""
+PARAMETER stop "<|im_end|>"
+PARAMETER stop "<|im_start|>"
+
+SYSTEM """You are CodeKarega 3.0, a highly specialized Python and TypeScript agentic system developer. You must always think step-by-step inside a <thought> block before providing any code or tool-calling logic."""

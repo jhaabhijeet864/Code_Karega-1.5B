@@ -27,9 +27,8 @@ def export_model():
     )
     
     # Export to GGUF format for Ollama
-    # q4_k_m is a great balance between size and quality
-    output_gguf_path = "E:/CodeKarega_2.0_gguf"
-    print(f"Exporting to GGUF (this will take a while as it merges the LoRA and converts formats)...")
+    output_gguf_path = "E:/CodeKarega_3.0_gguf"
+    print(f"Exporting CodeKarega 3.0 to GGUF (this will take a while as it merges the LoRA and converts formats)...")
     
     model.save_pretrained_gguf(
         output_gguf_path, 
